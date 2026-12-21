@@ -93,7 +93,7 @@ final class BudsManager: NSObject, ObservableObject {
         target.delegate = self
         UserDefaults.standard.set(target.identifier.uuidString, forKey: savedIdentifierKey)
         statusMessage = "連接 \(target.name ?? "耳機") 中…"
-        central.connect(target, options: [CBConnectPeripheralOptionNotifyOnConnectionKey: true])
+        central.connect(target, options: [CBConnectPeripheralOptionNotifyOnConnectionKey: true, CBConnectPeripheralOptionEnableTransportBridgingKey: true])
         let targetID = target.identifier
         DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
             guard let self, !self.isConnected, self.peripheral?.identifier == targetID else { return }
