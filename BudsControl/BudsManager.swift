@@ -75,7 +75,7 @@ final class BudsManager: NSObject, ObservableObject {
         }
         isScanning = true
         statusMessage = "掃描中…請先在 iPhone「設定 → 藍牙」配對耳機，並打開充電盒。"
-        central.scanForPeripherals(withServices: [Self.samsungServiceUUID], options: nil)
+        central.scanForPeripherals(withServices: nil, options: [CBCentralManagerScanOptionAllowDuplicatesKey: false])
     }
 
     func stopScan() {
@@ -190,6 +190,12 @@ extension BudsManager: CBCentralManagerDelegate {
         advertisementData: [String: Any],
         rssi RSSI: NSNumber
     ) {
+        let advertisedName = (advertisementData[CBAdvertisementDataLocalNameKey] as? String) ?? peripheral.name ?? ""
+        let services = (advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID]) ?? []
+        guard advertisedName.localizedCaseInsensitiveContains("buds")
+            || advertisedName.localizedCaseInsensitiveContains("galaxy")
+            || services.contains(Self.samsungServiceUUID)
+            || peripheral.identifier == savedIdentifier() else { return }
         addDevice(peripheral, rssi: RSSI.intValue)
         // 記住上次選的裝置，掃到就自動重連。
         if !isConnected, !manualDisconnect, peripheral.identifier == savedIdentifier() {
