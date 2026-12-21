@@ -98,6 +98,7 @@ final class BudsManager: NSObject, ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
             guard let self, !self.isConnected, self.peripheral?.identifier == targetID else { return }
             self.statusMessage = "連接逾時，重新掃描中…請把耳機戴上或開盒後再點一次。"
+            UserDefaults.standard.removeObject(forKey: self.savedIdentifierKey)
             self.central.cancelPeripheralConnection(target)
             self.startScan()
         }
@@ -203,17 +204,14 @@ extension BudsManager: CBCentralManagerDelegate {
             || services.contains(Self.samsungServiceUUID)
             || peripheral.identifier == savedIdentifier() else { return }
         addDevice(peripheral, rssi: RSSI.intValue)
-        // 記住上次選的裝置，掃到就自動重連。
-        if !isConnected, !manualDisconnect, peripheral.identifier == savedIdentifier() {
-            connect(to: peripheral)
-        }
+        // 不自動連掃描到的身分：左右耳各有 LE 身分，掃到的可能是未綁定那隻。
     }
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
         isConnected = true
         connectedName = peripheral.name ?? "Galaxy Buds"
         statusMessage = "已連接，正在尋找設定通道…"
-        peripheral.discoverServices([Self.samsungServiceUUID, Self.batteryServiceUUID])
+        peripheral.discoverServices(nil)
     }
 
     func centralManager(
@@ -284,7 +282,7 @@ extension BudsManager: CBPeripheralDelegate {
                 statusMessage = "已連接，可以送出設定。"
             } else {
                 canSendCommands = false
-                statusMessage = "找不到設定寫入通道（UUID 前綴 \(Self.writeCharacteristicPrefix)），此韌體可能不支援。"
+                statusMessage = "找不到設定寫入通道。已找到服務：\((peripheral.services ?? []).map { $0.uuid.uuidString }.joined(separator: ", "))"
             }
         }
 
