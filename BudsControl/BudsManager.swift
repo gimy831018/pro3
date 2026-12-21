@@ -63,19 +63,18 @@ final class BudsManager: NSObject, ObservableObject {
         devices.removeAll()
         // 先找系統已連接的裝置（例如已在 iPhone 設定中配對並連線的耳機）。
         let connected = central.retrieveConnectedPeripherals(
-            withServices: [Self.samsungServiceUUID, Self.batteryServiceUUID]
+            withServices: [Self.samsungServiceUUID, Self.batteryServiceUUID, CBUUID(string: "1846"), CBUUID(string: "1844")]
         )
         for found in connected {
             addDevice(found, rssi: 0)
         }
-        if let saved = savedIdentifier(),
-           let match = connected.first(where: { $0.identifier == saved }) {
+        if let match = connected.first(where: { $0.identifier == savedIdentifier() }) ?? connected.first {
             connect(to: match)
             return
         }
         isScanning = true
         statusMessage = "掃描中…請先在 iPhone「設定 → 藍牙」配對耳機，並打開充電盒。"
-        central.scanForPeripherals(withServices: nil, options: [CBCentralManagerScanOptionAllowDuplicatesKey: false])
+        central.scanForPeripherals(withServices: nil, options: [CBCentralManagerScanOptionAllowDuplicatesKey: true])
     }
 
     func stopScan() {
@@ -94,7 +93,14 @@ final class BudsManager: NSObject, ObservableObject {
         target.delegate = self
         UserDefaults.standard.set(target.identifier.uuidString, forKey: savedIdentifierKey)
         statusMessage = "連接 \(target.name ?? "耳機") 中…"
-        central.connect(target, options: nil)
+        central.connect(target, options: [CBConnectPeripheralOptionNotifyOnConnectionKey: true])
+        let targetID = target.identifier
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
+            guard let self, !self.isConnected, self.peripheral?.identifier == targetID else { return }
+            self.statusMessage = "連接逾時，重新掃描中…請把耳機戴上或開盒後再點一次。"
+            self.central.cancelPeripheralConnection(target)
+            self.startScan()
+        }
     }
 
     func disconnect() {
